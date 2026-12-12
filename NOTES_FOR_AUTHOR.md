@@ -87,6 +87,17 @@ Confirmed in game afterwards: "Go there" places the marker. The static evidence 
 - It zeroes and then stores three floats at `+0x258` / `+0x260`, which looks like a destination vector. **Where those floats come from was not traced.**
 - **No plain-text message name** confirms it. There was one for the lore handler, there is none here.
 
+### What the log showed after the fix (one session)
+
+```
+[waypoint] the game's destination queue: handler +0xD69480, global +0x70A64F0, [+0x80][+0x138], post +0x5C3810
+[waypoint] destination -10596.0, -3793.0 posted to the game's own queue (...)
+[waypoint] the game put the marker at -10596.0, -3793.0 (icon ..., 438 ms after posting)
+[waypoint] ClientSelfContentsMiscActorComponent@pa@@ ...: destination written
+```
+
+No line for `ServerContentsMiscActorComponent`, as expected (see below).
+
 ### Still on RTTI along this path (not blocking)
 
 - **Copy classification in `0x4EBB0`.** The "move the marker by its copies" fallback uses `0x128EE0` (RTTI name) to tell which object holds each copy. On 2.07 every copy is unidentified. They are still collected and moved (the unknown-container branch goes to the same append). Only the log label is lost, and so is the address of `ServerContentsMiscActorComponent` (`0x2E4F10`), which is never set.
