@@ -1,0 +1,10 @@
+# patched mod files are kept locally only, never published
+asi/
+*.asi
+*.bak
+*.tmp
+# third-party script: download it from its own repo
+scripts/patch_crimson_collection.py
+# local paths
+scripts/patch_config.json
+__pycache__/
