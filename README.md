@@ -12,14 +12,14 @@ Not affiliated with the mod's author. Use at your own risk and keep a backup of 
 |---|---|---|---|
 | **Pins** | `patch_crimson_collection.py` (community patch, [separate repo](https://github.com/GauthierPLM/crimson-collection-patcher)) | The Collection's pins on the map and mini-map | Yes, several players |
 | **Lore** | `patch_lore.py` | Things to read (and cooking recipes) tick themselves from what the game knows, including what you read before installing the mod | Yes, one play session |
-| **Go there** | `patch_goto.py` | "Go there" places the game's own destination marker | **Not yet** |
+| **Go there** | `patch_goto.py` | "Go there" places the game's own destination marker | Yes, one play session |
 
 The fixes build on each other: **Lore** and **Go there** need **Pins** to be applied first.
 
 ## Which version should I use?
 
-- **Latest: Pins + Lore + Go there.** Everything this repo can fix. "Go there" has not been tried in game yet.
-- **Safest: Pins + Lore.** Both tested in game. Pick this one if "Go there" misbehaves.
+- **Recommended: Pins + Lore + Go there.** Everything this repo can fix, all tested in game.
+- **Pins + Lore.** Without "Go there", if that one misbehaves for you.
 - **Pins only.** The community patch on its own.
 
 To switch, restore the original mod (see below) and patch again with the set you want.

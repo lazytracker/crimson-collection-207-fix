@@ -1,6 +1,6 @@
 # Technical notes for the author of Crimson Collection
 
-These notes describe what the scripts in this repo change in `CrimsonCollection.asi` v1.3.10, how each target in the game was found, and every place where the result is a guess, a shortcut or a known loss. They come from static disassembly of the mod and the game, plus play-session logs from one player. The Lore fix was confirmed in game. The Go there fix was not tested in game yet.
+These notes describe what the scripts in this repo change in `CrimsonCollection.asi` v1.3.10, how each target in the game was found, and every place where the result is a guess, a shortcut or a known loss. They come from static disassembly of the mod and the game, plus play-session logs from one player. The Lore and Go there fixes were confirmed in game by that player (one session each).
 
 ## Builds these notes refer to
 
@@ -71,13 +71,15 @@ The `[cooking] knowledge` line did not appear before the fix. Recipes read throu
   - During its first 0x3F bytes (its own prologue), unwinding would not match. There are no calls or memory reads in that window.
   - The base entry's handler is `__GSHandlerCheck`. It would only run if an exception passed through the helper's frame, and the guarded reads catch their own faults.
 
-## 3. Go there (`patch_goto.py`), not yet tested in game
+## 3. Go there (`patch_goto.py`)
 
 The log said `[waypoint] the game's destination message was not found: the marker can be moved but not placed`. Function `0x5C320` looked the class up inline (`FindVtables` + slot 2) instead of through `0x45940`.
 
 - **`0x5C358`** (92 bytes, up to `0x5C3B4`): the lookup becomes `[rsp+50h] = exe_base + 0xD69480`, then NOPs falling through. Everything after it is unchanged: the queue pattern scan, global, offsets, post function and flag.
 
-### How the handler was found, and why this is the weakest of the three
+### How the handler was found
+
+Confirmed in game afterwards: "Go there" places the marker. The static evidence alone was weaker than for the lore handler:
 
 - The mod's two checks match **three** functions: the queue pattern within 0x600 of the start, and `80 79 ?? 00 74` at +0x1C of the called function.
 - Only `0xD69480` sits in a message-handler table. Its slot `0x5BECEF0` is three entries before the pin-create handler's table. The other two (`0xB75BD0`, `0xB7F680`) are in no table.
@@ -107,7 +109,7 @@ Every function that calls one of the RTTI helpers (`0x128D70`, `0x128EE0`, `0x12
 | `0x685D0` | `0x43780` with Client/Server misc | Go there diagnostic line | Server side always 0. |
 | `0x5CFF0`, `0x638C0` | `uiCommonScript` classes | map icon, world map | Still resolve on 2.07. |
 | `0x46A40`, `0x46D40`, `0x5C5D0` | knowledge | Lore | Fixed (section 2). |
-| `0x5C320` | destination handler | Go there | Fixed, untested (section 3). |
+| `0x5C320` | destination handler | Go there | Fixed, confirmed in game (section 3). |
 | `0x5C9D0`, `0x5FF20` | pin handlers, misc component | Pins | Fixed by the community patch. |
 
 ## 5. Other observations
