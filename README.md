@@ -14,15 +14,7 @@ Not affiliated with the mod's author. Use at your own risk and keep a backup of 
 | **Lore** | `patch_lore.py` | Things to read (and cooking recipes) tick themselves from what the game knows, including what you read before installing the mod | Yes, one play session |
 | **Go there** | `patch_goto.py` | "Go there" places the game's own destination marker | Yes, one play session |
 
-The fixes build on each other: **Lore** and **Go there** need **Pins** to be applied first.
-
-## Which version should I use?
-
-- **Recommended: Pins + Lore + Go there.** Everything this repo can fix, all tested in game.
-- **Pins + Lore.** Without "Go there", if that one misbehaves for you.
-- **Pins only.** The community patch on its own.
-
-To switch, restore the original mod (see below) and patch again with the set you want.
+`patch_all.py` applies all three in the right order (Pins first, then Lore and Go there).
 
 ## What is still not fixed
 
@@ -44,13 +36,12 @@ You need **Python 3.8 or newer**. On Windows, install it from [python.org](https
    ```
    python patch_all.py
    ```
-   For Pins + Lore only, run `python patch_all.py --no-goto` instead.
 5. On the first run it asks where `CrimsonDesert.exe` and `CrimsonCollection.asi` are. Pasting the game's `bin64` folder works for both. The answers are saved in `patch_config.json`.
 6. Wait for `Done.` and start the game.
 
 `python patch_all.py --dry-run` runs the checks without writing anything.
 
-The scripts also work one by one. Run the pins patch first, then the other two in any order:
+Advanced: the scripts also work one by one. Run the pins patch first, then the other two in any order:
 ```
 python patch_crimson_collection.py
 python patch_lore.py  "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.asi>"
