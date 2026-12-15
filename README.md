@@ -13,8 +13,8 @@ Not affiliated with the mod's author. Use at your own risk and keep a backup of 
 | **Pins** | `patch_crimson_collection.py` (TheForking's community patch, public domain, included) | The Collection's pins on the map and mini-map | Yes, several players |
 | **Lore** | `patch_lore.py` | Things to read (and cooking recipes) tick themselves from what the game knows, including what you read before installing the mod | Yes, one play session |
 | **Go there** | `patch_goto.py` | "Go there" places the game's own destination marker | Yes, one play session |
-| **Other heroes** | `patch_hero.py` (default) | Pins also when playing Damiane / Oongka (Echiryuutei's method) | Method tested by Echiryuutei; this build not yet |
-| **Other heroes, experimental** | `patch_hero_experimental.py` (`--hero-experimental`) | Pins **and** ticking also when playing Damiane / Oongka | Not yet |
+| **Other heroes** | `patch_hero.py` (default) | Pins also when playing Damiane / Oongka (Echiryuutei's method) | Echiryuutei reports the method works; this build not yet |
+| **Other heroes, experimental** | `patch_hero_experimental.py` (`--hero-experimental`) | Pins on Damiane / Oongka; also makes the mod read bags and knowledge from the main hero, as before 2.07 | Not yet |
 
 `patch_all.py` applies them in the right order: Pins first, then Lore, Go there and one of the two hero fixes. The two hero fixes cannot be combined; the scripts refuse to.
 
@@ -25,7 +25,7 @@ These still use class names the game no longer has. They work in a reduced way: 
 - Mounts and pets tick from your save file, not from the game's memory.
 - Gear you are wearing ticks from your save file (gear that passes through your bag still ticks at once).
 - Abyss challenges tick when the game saves (the mod says so in its log).
-- With `patch_hero.py`, items you pick up as Damiane / Oongka may still not tick at once (the mod reads them from the hero you control). `patch_hero_experimental.py` is meant to fix that too, but is not tested yet.
+- With `patch_hero.py`, items you pick up as Damiane / Oongka may not tick at once: the mod reads bags and knowledge from the hero you control. `patch_hero_experimental.py` makes it read them from the main hero, as it did before 2.07. Whether that ticks what Damiane / Oongka pick up depends on where the game puts those items; not tested.
 - Not caused by 2.07: the crash when you open the inventory after tracking an item (reported by controller players since early December).
 
 ## How to patch

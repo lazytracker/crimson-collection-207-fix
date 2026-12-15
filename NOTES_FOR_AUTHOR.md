@@ -122,7 +122,7 @@ Two alternative fixes. The scripts refuse to combine them.
   - Its body (`0x45B9E`..`0x45C70`) becomes: keep `call 0x5C0F0`; candidate = the same `+0x50` chain; accept it if the key's high byte is `0xA0` (the tick function's own test); else return `0x12AF40()`.
   - Because the tick function only calls `0x45B80` for a non-`0xA0` hero and falls back to the controlled hero on 0, returning the controlled hero there changes nothing.
   - The pins finder's `call 0x12AF40` (at `0x437E8`) is pointed at `0x45B80`.
-  - Meant to restore the 2.06 behaviour for everything that uses the own actor, not only pins. A wrong `+0x50` fails the key test and leaves 2.07 behaviour as it is.
+  - Meant to restore the 2.06 behaviour for everything that uses the own actor, not only pins: the tick's chosen actor feeds knowledge (`0x56AF0`) and bags / storages (`0x55150`, `0x12BE60`). Whether items picked up by Damiane / Oongka then tick at once depends on whose bag the game puts them in; not checked. A wrong `+0x50` fails the key test and leaves 2.07 behaviour as it is.
 
 ## 4. RTTI dependencies left in v1.3.10
 

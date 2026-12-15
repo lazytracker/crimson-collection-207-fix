@@ -6,7 +6,7 @@ Apply every fix to CrimsonCollection.asi v1.3.10 for Crimson Desert 2.07.x, in o
   3. patch_goto.py                ("Go there" places the game's marker)  [skip with --no-goto]
   4. patch_hero.py                (pins also when playing Damiane / Oongka; Echiryuutei's method)
      or, with --hero-experimental, patch_hero_experimental.py
-                                  (own-actor method: pins and ticking; experimental, not tested in game)
+                                  (own-actor method: pins, bags and knowledge from the main hero; experimental, not tested in game)
 
 Usage:
     python patch_all.py              # apply
