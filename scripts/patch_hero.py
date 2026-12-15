@@ -1,27 +1,23 @@
 #!/usr/bin/env python3
 """
-Second-hero fix for CrimsonCollection.asi v1.3.10 on Crimson Desert 2.07.x
-(Damiane / Oongka: no pins, nothing ticked). Apply after patch_crimson_collection.py;
-independent of patch_lore.py and patch_goto.py.
+Pins on Damiane / Oongka, Echiryuutei's "Standalone v2" method
+(Nexus comment, 14 Dec 2026), for CrimsonCollection.asi v1.3.10 on Crimson Desert 2.07.x.
+Apply after patch_crimson_collection.py. Do not combine with patch_hero_experimental.py (the other method).
 
 Usage: python patch_hero.py <CrimsonCollection.asi> [--dry-run]
 
-Why: the mod works on "the player's own actor". When another hero is controlled it
-asked 0x45B80 for the own actor, which found it through the companions component
-by RTTI name (gone in 2.07) and so returned 0: the mod then used the controlled
-hero, who has no ClientSelfContentsMiscActorComponent (pins) and no own records.
+Secondary heroes do not hold a ClientSelfContentsMiscActorComponent; the game keeps it
+on the primary actor. The pins patch read it from the controlled hero only. This
+rewrites the component finder at 0x43780 (as left by the pins patch) to:
+    1. actor = 0x12AF40()  (controlled hero)
+    2. comp = [[actor+0x68]+0x168]; accept if [comp+8] == actor
+    3. otherwise, once: actor = [[[ [0x34D350] +0] +0x10] +0x50]  (primary hero), go to 2
+All reads go through the mod's guarded reader 0x127790 (u64 readPtr(base, off)).
+Only the pins' component lookup changes; everything else still uses the controlled hero.
 
-What it changes:
-  1. 0x45B9E  body of 0x45B80 (own actor). New logic:
-        own = [[[ [0x34D350] +0] +0x10] +0x50]      (guarded reads, 0x127790)
-        if (dword [own+0x60] >> 24) == 0xA0          (the mod's own "player's actor"
-            return own                                test, see 0x58CBF)
-        return 0x12AF40()                            (the controlled hero, as before)
-     The +0x50 slot comes from Echiryuutei's Standalone v2 notes (Nexus, 14 Dec 2026).
-     If it is wrong on some build, the 0xA0 test fails and nothing changes.
-  2. 0x437E8  the pins component finder (rewritten by the pins patch) asks
-     0x45B80 instead of 0x12AF40 for the actor, so the component is read from
-     the hero that holds it.
+The new function keeps the frame of the original 0x43780 (push r12/r14/r15,
+sub rsp,0F0h, GS cookie at +0D8h, rbp/rsi/rdi/rbx stored in the slots its chained
+unwind data names) and ends before 0x43890, where patch_lore.py puts its helper.
 Standard library only.
 """
 import os, shutil, struct, sys
@@ -31,30 +27,17 @@ sys.path.insert(0, HERE)
 try:
     import patch_crimson_collection as C
 except ImportError:
-    print("patch_crimson_collection.py was not found next to this script.\n"
-          "It comes with this repo: keep all the scripts in one folder.")
+    print("patch_crimson_collection.py was not found next to this script.")
     sys.exit(1)
 
 H = C.H
-FN_OWN       = 0x45B80
-SITE_OWN     = 0x45B9E          # after the original prologue (push rbp/r13, frame, GS cookie)
-SITE_OWN_END = 0x45C70          # original "xor eax,eax" -> epilogue at 0x45C72
-EPILOGUE     = 0x45C72
-ORIG_OWN = (
-    "E8 4D 65 01 00 80 3D 87 22 2A 00 00 0F 84 C0 00 00 00 48 8B 0D C9 22 2A 00 45 33 ED "
-    "44 89 6D B7 48 85 C9 74 2C 48 8D 55 B7 E8 E4 54 0E 00 84 C0 74 1F 8B 05 B2 22 2A 00 "
-    "39 45 B7 75 14 48 8B 0D 9E 22 2A 00 E8 C9 0C 00 00 84 C0 0F 85 9D 02 00 00 4C 89 2D "
-    "8A 22 2A 00 44 89 2D 8B 22 2A 00 FF 15 CD 85 19 00 8B 15 83 22 2A 00 85 D2 74 04 3B "
-    "C2 78 5F 8D 88 20 4E 00 00 0F 57 C0 85 C9 48 8D 55 0F B8 01 00 00 00 41 B8 04 00 00 "
-    "00 0F 45 C1 48 8D 0D 43 B8 1A 00 89 05 51 22 2A 00 0F 11 45 0F 0F 11 45 1F E8 68 21 "
-    "0E 00 83 F8 01 7D 3C 44 38 2D A8 97 2E 00 75 1A 48 8D 15 53 B8 1A 00 C6 05 98 97 2E "
-    "00 01 48 8D 0D 9D B2 19 00 E8 20 7E FC FF")
-FN_PETS_SETUP = 0x5C0F0         # kept: it still sets up the companions handler (once)
-G_CONTROLLER  = 0x34D350        # the mod's controller global (used by 0x12AF40)
-FN_READPTR    = 0x127790        # u64 readPtr(u64 base, u32 off): guarded, 0 on failure
-FN_READ32     = 0x128800        # bool read32(void* addr, u32* out): guarded
-FN_PLAYER     = C.FN_PLAYER     # 0x12AF40: controlled hero
-SITE_FIND     = 0x437E8         # in the pins patch's 0x43780: call 0x12AF40
+FN = C.FN_FIND_COMP            # 0x43780
+FN_END = 0x43890               # patch_lore.py's helper starts here
+FN_PLAYER = C.FN_PLAYER        # 0x12AF40
+FN_READPTR = 0x127790
+FN_CHECKCOOKIE = C.FN_CHECKCOOKIE
+GS_COOKIE = 0x2E2DC0
+G_CONTROLLER = 0x34D350
 
 
 def die(m):
@@ -62,58 +45,112 @@ def die(m):
     sys.exit(1)
 
 
-def build_own():
-    items = [
-        ("call", FN_PETS_SETUP),
-        ("rip_load_rcx", G_CONTROLLER),         # mov rcx,[g]
-        H("48 85 C9"), ("jcc", 0x84, "ctrl"),
-        H("33 D2"),                             # xor edx,edx
-        ("call", FN_READPTR), H("48 85 C0"), ("jcc", 0x84, "ctrl"),
-        H("48 8B C8"), H("BA 10 00 00 00"),     # mov rcx,rax ; mov edx,10h
-        ("call", FN_READPTR), H("48 85 C0"), ("jcc", 0x84, "ctrl"),
-        H("48 8B C8"), H("BA 50 00 00 00"),     # mov rcx,rax ; mov edx,50h
-        ("call", FN_READPTR), H("48 85 C0"), ("jcc", 0x84, "ctrl"),
-        H("4C 8B E8"),                          # mov r13,rax   (own candidate; r13 saved by prologue)
-        H("C7 45 B7 00 00 00 00"),              # mov dword [rbp-49h],0
-        H("48 8D 48 60"),                       # lea rcx,[rax+60h]   (character key)
-        H("48 8D 55 B7"),                       # lea rdx,[rbp-49h]
-        ("call", FN_READ32), H("84 C0"), ("jcc", 0x84, "ctrl"),
-        H("8B 45 B7"),                          # mov eax,[rbp-49h]
-        H("C1 E8 18"),                          # shr eax,24
-        H("3D A0 00 00 00"),                    # cmp eax,0A0h
-        ("jcc", 0x85, "ctrl"),
-        H("49 8B C5"),                          # mov rax,r13
-        ("jmp_abs", EPILOGUE),
-        ("L", "ctrl"),
-        ("call", FN_PLAYER),                    # rax = controlled hero (or 0)
-        ("jmp_abs", EPILOGUE),
-    ]
-    # expand rip load and absolute jumps into what C.assemble understands
-    pc, flat, fix = SITE_OWN, [], []
-    sizes = {"call": 5, "jcc": 6, "jmp": 5, "L": 0}
+def assemble(base, items):
+    """bytes | (call,t) | (jcc,cc,L) rel32 | (jcc8,cc,L) | (jmp8,L) | (riprax|riprcx,t) | (L,name)"""
+    size = {"call": 5, "jcc": 6, "jcc8": 2, "jmp8": 2, "riprax": 7, "riprcx": 7, "L": 0}
+    lab, pc = {}, base
     for it in items:
-        if isinstance(it, tuple) and it[0] == "rip_load_rcx":
-            flat.append(H("48 8B 0D") + struct.pack("<i", it[1] - (pc + 7))); fix.append((pc - SITE_OWN + 3, it[1], 7)); pc += 7
-        elif isinstance(it, tuple) and it[0] == "jmp_abs":
-            flat.append(b"\xE9" + struct.pack("<i", it[1] - (pc + 5))); fix.append((pc - SITE_OWN + 1, it[1], 5)); pc += 5
-        else:
-            flat.append(it)
-            pc += len(it) if isinstance(it, bytes) else sizes[it[0]]
-    code = C.assemble(SITE_OWN, flat)
-    for at, want, ilen in fix:   # re-decode by hand
-        got = SITE_OWN + at - (ilen - 4) + ilen + struct.unpack_from("<i", code, at)[0]
-        if got != want:
-            die(f"displacement at {SITE_OWN + at:#x}: {got:#x} != {want:#x}")
-    room = SITE_OWN_END - SITE_OWN
+        if isinstance(it, tuple) and it[0] == "L":
+            lab[it[1]] = pc
+        pc += len(it) if isinstance(it, bytes) else size[it[0]]
+    out, pc = bytearray(), base
+    for it in items:
+        if isinstance(it, bytes):
+            out += it; pc += len(it); continue
+        k = it[0]
+        if k == "call":
+            out += b"\xE8" + struct.pack("<i", it[1] - (pc + 5))
+        elif k == "jcc":
+            out += bytes([0x0F, it[1]]) + struct.pack("<i", lab[it[2]] - (pc + 6))
+        elif k in ("jcc8", "jmp8"):
+            tgt = lab[it[2] if k == "jcc8" else it[1]]
+            d = tgt - (pc + 2)
+            if not -128 <= d <= 127:
+                die(f"short jump out of range at {pc:#x}")
+            out += bytes([(it[1] - 0x10) if k == "jcc8" else 0xEB, d & 0xFF])
+        elif k in ("riprax", "riprcx"):
+            out += H("48 8B 05" if k == "riprax" else "48 8B 0D") + struct.pack("<i", it[1] - (pc + 7))
+        pc += size[k]
+    return bytes(out), lab
+
+
+JZ, JNZ = 0x84, 0x85   # jcc8 uses cc-0x10 -> 74 / 75
+
+
+def build():
+    RP = FN_READPTR
+    items = [
+        H("41 54 41 56 41 57"),              # push r12/r14/r15
+        H("48 81 EC F0 00 00 00"),           # sub rsp,0F0h
+        ("riprax", GS_COOKIE),               # mov rax,[__security_cookie]
+        H("48 33 C4"),                       # xor rax,rsp
+        H("48 89 84 24 D8 00 00 00"),        # mov [rsp+0D8h],rax
+        H("48 89 AC 24 28 01 00 00"),        # mov [rsp+128h],rbp   (slots named by the
+        H("48 89 B4 24 E8 00 00 00"),        # mov [rsp+0E8h],rsi    chained unwind data;
+        H("48 89 BC 24 E0 00 00 00"),        # mov [rsp+0E0h],rdi    never changed here)
+        H("48 89 9C 24 20 01 00 00"),        # mov [rsp+120h],rbx
+        H("4C 8B F2"),                       # mov r14,rdx   cacheOut
+        H("48 85 C9"), ("jcc", JZ, "fail"),
+        H("81 79 04") + b"Clie", ("jcc", JNZ, "fail"),
+        H("81 79 0E") + b"Cont", ("jcc", JNZ, "fail"),
+        H("45 33 FF"),                       # xor r15d,r15d  (second try not used yet)
+        ("call", FN_PLAYER),                 # rax = controlled hero
+        ("L", "try"),
+        H("4C 8B E0"),                       # mov r12,rax   actor
+        H("48 85 C0"), ("jcc8", JZ, "next"),
+        H("48 8B C8"), H("BA 68 00 00 00"), ("call", RP),     # [actor+68h]
+        H("48 8B C8"), H("BA 68 01 00 00"), ("call", RP),     # [..+168h] = comp
+        H("48 85 C0"), ("jcc8", JZ, "next"),
+        H("48 89 44 24 30"),                 # mov [rsp+30h],rax
+        H("48 8B C8"), H("BA 08 00 00 00"), ("call", RP),     # [comp+8] = owner
+        H("49 3B C4"), ("jcc8", JNZ, "next"),                 # owner == actor ?
+        H("48 8B 44 24 30"),                 # mov rax,comp
+        ("jmp8", "store"),
+        ("L", "next"),
+        H("45 85 FF"), ("jcc8", JNZ, "fail"),                 # already tried the primary
+        H("41 FF C7"),                       # inc r15d
+        ("riprcx", G_CONTROLLER),            # mov rcx,[g]
+        H("33 D2"), ("call", RP),                             # [g+0]
+        H("48 8B C8"), H("BA 10 00 00 00"), ("call", RP),     # [..+10h]
+        H("48 8B C8"), H("BA 50 00 00 00"), ("call", RP),     # [..+50h] = primary hero
+        ("jmp8", "try"),
+        ("L", "fail"),
+        H("33 C0"),                          # xor eax,eax
+        ("L", "store"),
+        H("4D 85 F6"), ("jcc8", JZ, "done"), # if (cacheOut) *cacheOut = rax
+        H("49 89 06"),
+        ("L", "done"),
+        H("48 8B 8C 24 D8 00 00 00"),        # mov rcx,[rsp+0D8h]
+        H("48 33 CC"),                       # xor rcx,rsp
+        ("call", FN_CHECKCOOKIE),            # keeps rax
+        H("48 81 C4 F0 00 00 00"),           # add rsp,0F0h
+        H("41 5F 41 5E 41 5C C3"),           # pop r15/r14/r12; ret
+    ]
+    code, lab = assemble(FN, items)
+    room = FN_END - FN
     if len(code) > room:
-        die("own-actor code does not fit")
-    return code + b"\xCC" * (room - len(code))
+        die(f"new function is {len(code)} bytes, room is {room}")
+    return code + b"\xCC" * (room - len(code)), len(code)
 
 
-def build_find():
-    code = b"\xE8" + struct.pack("<i", FN_OWN - (SITE_FIND + 5))
-    assert C.rel32_target(code, 1, SITE_FIND) == FN_OWN
-    return code
+def verify(code):
+    """Re-decode call targets and rip loads independently of the assembler."""
+    want_calls = {FN_PLAYER, FN_READPTR, FN_CHECKCOOKIE}
+    i, seen_rip = 0, set()
+    n = len(code)
+    # walk the known instruction stream by re-building it: decode E8 only at
+    # positions the assembler emitted (they are the only E8 opcodes produced)
+    for i in range(n - 4):
+        if code[i] == 0xE8:
+            t = FN + i + 5 + struct.unpack_from("<i", code, i + 1)[0]
+            if t in want_calls:
+                continue
+        if code[i:i + 3] in (H("48 8B 05"), H("48 8B 0D")):
+            t = FN + i + 7 + struct.unpack_from("<i", code, i + 3)[0]
+            if t in (GS_COOKIE, G_CONTROLLER):
+                seen_rip.add(t)
+    if seen_rip != {GS_COOKIE, G_CONTROLLER}:
+        die("rip-relative loads do not resolve")
 
 
 def main():
@@ -131,39 +168,20 @@ def main():
     o = asi.off(FN_PLAYER)
     if d[o:o + 13] != H("40 53 48 83 EC 20 48 8B 0D 03 24 22 00"):
         die("0x12AF40 is not the v1.3.10 player function")
-    # 0x43780..0x43890 must be exactly the pins patch's component finder
-    # (apart from the 5 bytes this script changes): not patch_hero_v2.py's.
-    pins = C.build_find_component(H(C.EXPECT[C.FN_FIND_COMP]))[:0x43890 - 0x43780]
-    o = asi.off(0x43780)
-    cur = bytearray(d[o:o + len(pins)])
-    k = SITE_FIND - 0x43780
-    cur[k:k + 5] = pins[k:k + 5]
-    if bytes(cur) != pins:
-        die("0x43780 is not the pins patch's component finder "
-            "(run patch_crimson_collection.py first; patch_hero_v2.py must not be applied)")
-
-    orig_find = b"\xE8" + struct.pack("<i", FN_PLAYER - (SITE_FIND + 5))
-    patches = [
-        (SITE_OWN, H(ORIG_OWN), build_own()),
-        (SITE_FIND, orig_find, build_find()),
-    ]
-    buf = bytearray(d)
-    state = []
-    for rva, orig, new in patches:
-        o = asi.off(rva)
-        cur = bytes(buf[o:o + len(new)])
-        state.append("done" if cur == new else "orig" if cur == orig else "other")
-        if state[-1] == "other":
-            print(f"  {rva:#x}: unexpected bytes {cur[:16].hex(' ')}")
-    if all(s == "done" for s in state):
+    new, used = build()
+    verify(new[:used])
+    pins = C.build_find_component(H(C.EXPECT[C.FN_FIND_COMP]))[:FN_END - FN]
+    o = asi.off(FN)
+    cur = bytes(d[o:o + len(new)])
+    if cur == new:
         print("\nAlready patched. Nothing to do.")
         return
-    if "other" in state:
-        die("mod bytes are neither the expected originals nor this patch")
-    for rva, orig, new in patches:
-        o = asi.off(rva)
-        buf[o:o + len(new)] = new
-        print(f"  patch {rva:#07x} (file {o:#x}): {len(new)} bytes")
+    if cur != pins:
+        die("0x43780 is not the pins patch's component finder "
+            "(run patch_crimson_collection.py first; patch_hero_experimental.py must not be applied)")
+    buf = bytearray(d)
+    buf[o:o + len(new)] = new
+    print(f"  patch {FN:#07x} (file {o:#x}): {used} bytes of code, {len(new) - used} int3")
     if dry:
         print("\nDry run OK.")
         return

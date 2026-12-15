@@ -4,12 +4,13 @@ Apply every fix to CrimsonCollection.asi v1.3.10 for Crimson Desert 2.07.x, in o
   1. patch_crimson_collection.py  (map pins; community patch, asks for the paths once)
   2. patch_lore.py                (things to read / recipes from what the game knows)
   3. patch_goto.py                ("Go there" places the game's marker)  [skip with --no-goto]
-  4. patch_hero_v2.py             (pins also when playing Damiane / Oongka; Echiryuutei's method)
-     or, with --hero-own, patch_hero.py (own-actor method: pins and ticking; not tested in game)
+  4. patch_hero.py                (pins also when playing Damiane / Oongka; Echiryuutei's method)
+     or, with --hero-experimental, patch_hero_experimental.py
+                                  (own-actor method: pins and ticking; experimental, not tested in game)
 
 Usage:
     python patch_all.py              # apply
-    python patch_all.py --hero-own   # use patch_hero.py instead of patch_hero_v2.py
+    python patch_all.py --hero-experimental   # experimental hero fix instead of patch_hero.py
     python patch_all.py --no-hero    # skip step 4
     python patch_all.py --no-goto    # skip step 3
     python patch_all.py --dry-run    # check everything, write nothing
@@ -54,7 +55,7 @@ def main():
     if "--no-goto" not in sys.argv:
         run([py, os.path.join(HERE, "patch_goto.py"), exe, asi] + extra)
     if "--no-hero" not in sys.argv:
-        hero = "patch_hero.py" if "--hero-own" in sys.argv else "patch_hero_v2.py"
+        hero = "patch_hero_experimental.py" if "--hero-experimental" in sys.argv else "patch_hero.py"
         run([py, os.path.join(HERE, hero), asi] + extra)
     print("\nDone." if not dry else "\nDry run finished.")
 
