@@ -104,6 +104,26 @@ No line for `ServerContentsMiscActorComponent`, as expected (see below).
 - **Who uses `0x2E4F10`.** It is used only by `0x5F850` (the `[watch]` tool) and `0x685D0` (diagnostic line, see section 1).
 - **Map icon class.** `UIGamePlayControlCommon_MiniMapIcon@uiCommonScript` still resolves by name on 2.07 (`[waypoint] map icon class vtable at +0x5C61A48`).
 
+## 3b. Damiane / Oongka (`patch_hero_v2.py` or `patch_hero.py`), not yet tested in game
+
+Players reported no pins (and no ticking of picked-up items) on the secondary heroes. Cause, from the code:
+
+- **Own actor vs controlled hero.** The tick function `0x58B70` takes the controlled hero from `0x12AF40`. If its character key (`[actor+0x60]`) has high byte `0xA0`, it uses it. Otherwise it asks `0x45B80` for "the player's own actor" and uses the controlled hero only if that returns 0.
+- **Why `0x45B80` returns 0 on 2.07.** It first needs the companions handler (`0x5C0F0`, `TrocTrMercenaryDataListAck`, broken) and then scans `ClientMercenaryClanActorComponent` by RTTI name. So on 2.07 everything (pins component, knowledge, inventory) is read from Damiane / Oongka, who do not hold those components.
+- **The pins finder as rewritten by the community patch** reads the component from the controlled hero only.
+
+Two alternative fixes. The scripts refuse to combine them.
+
+- **`patch_hero_v2.py`, Echiryuutei's "Standalone v2" method.** Rewrites `0x43780` (268 bytes, same frame and unwind slots as the original, ends before `0x43890`):
+  - try the controlled hero;
+  - if `[[[actor+0x68]+0x168]+8] != actor`, try once `[[[ [0x34D350] +0] +0x10] +0x50]` (the primary hero), through `0x127790`.
+  - Only the pins change. The `+0x50` slot is from Echiryuutei's notes, not derived by us.
+- **`patch_hero.py`, own-actor method.** Restores `0x45B80` instead.
+  - Its body (`0x45B9E`..`0x45C70`) becomes: keep `call 0x5C0F0`; candidate = the same `+0x50` chain; accept it if the key's high byte is `0xA0` (the tick function's own test); else return `0x12AF40()`.
+  - Because the tick function only calls `0x45B80` for a non-`0xA0` hero and falls back to the controlled hero on 0, returning the controlled hero there changes nothing.
+  - The pins finder's `call 0x12AF40` (at `0x437E8`) is pointed at `0x45B80`.
+  - Meant to restore the 2.06 behaviour for everything that uses the own actor, not only pins. A wrong `+0x50` fails the key test and leaves 2.07 behaviour as it is.
+
 ## 4. RTTI dependencies left in v1.3.10
 
 Every function that calls one of the RTTI helpers (`0x128D70`, `0x128EE0`, `0x127DB0`, `0x45940`) or the component finder `0x43780`:
@@ -113,7 +133,7 @@ Every function that calls one of the RTTI helpers (`0x128D70`, `0x128EE0`, `0x12
 | `0x12A5D0` | `.?AVClientActorManager@pa@@` | `[mgr]`, `[worn]` world objects / worn gear from memory | Broken (`vtables: 0`). Worn gear ticks from the save only. Master Looter 1.6.71 finds this class without RTTI through a function in vtable slot 3 (`kSig_VtActorMgr` in its `signatures.h`). |
 | `0x5C0F0` | `TrocTrMercenaryDataListAck` handler | `[pets]` companions from memory | Broken. Companions tick from the save only. |
 | `0x54C20` | companions component class check | `[pets]` | Same path as above. |
-| `0x45B80` | `.?AVClientMercenaryClanActorComponent@pa@@` | `[player]` which hero is played, found through the companions component | Not seen in the logs. State unknown. |
+| `0x45B80` | `.?AVClientMercenaryClanActorComponent@pa@@` | `[player]` the player's own actor when another hero is controlled | Broken (always 0). Replaced by `patch_hero.py`; see section 3b. |
 | `0x42470`, `0x46A00`, `0x468B0` | `ClientSelfQuestActorComponent`, `MissionStateData` | `[abyss]` missions from memory | Broken (`no ClientSelfQuestActorComponent on the player`). Challenges tick from the save. |
 | `0x12AAD0`, `0x12AE00` | `RttiName` | not identified | Unknown. |
 | `0x4EBB0`, `0x4F660`, `0x5F850` | `RttiName2` | Go there copies, `[watch]` | Degraded, see section 3. |

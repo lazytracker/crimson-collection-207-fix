@@ -10,11 +10,13 @@ Not affiliated with the mod's author. Use at your own risk and keep a backup of 
 
 | Fix | Script | What comes back | Tested in game |
 |---|---|---|---|
-| **Pins** | `patch_crimson_collection.py` (community patch, [separate repo](https://github.com/GauthierPLM/crimson-collection-patcher)) | The Collection's pins on the map and mini-map | Yes, several players |
+| **Pins** | `patch_crimson_collection.py` (TheForking's community patch, public domain, included) | The Collection's pins on the map and mini-map | Yes, several players |
 | **Lore** | `patch_lore.py` | Things to read (and cooking recipes) tick themselves from what the game knows, including what you read before installing the mod | Yes, one play session |
 | **Go there** | `patch_goto.py` | "Go there" places the game's own destination marker | Yes, one play session |
+| **Other heroes** | `patch_hero_v2.py` (default) | Pins also when playing Damiane / Oongka (Echiryuutei's method) | Method tested by Echiryuutei; this build not yet |
+| **Other heroes, alternative** | `patch_hero.py` (`--hero-own`) | Pins **and** ticking also when playing Damiane / Oongka | Not yet |
 
-`patch_all.py` applies all three in the right order (Pins first, then Lore and Go there).
+`patch_all.py` applies them in the right order: Pins first, then Lore, Go there and one of the two hero fixes. The two hero fixes cannot be combined; the scripts refuse to.
 
 ## What is still not fixed
 
@@ -23,6 +25,7 @@ These still use class names the game no longer has. They work in a reduced way: 
 - Mounts and pets tick from your save file, not from the game's memory.
 - Gear you are wearing ticks from your save file (gear that passes through your bag still ticks at once).
 - Abyss challenges tick when the game saves (the mod says so in its log).
+- With `patch_hero_v2.py`, items you pick up as Damiane / Oongka may still not tick at once (the mod reads them from the hero you control). `patch_hero.py` is meant to fix that too, but is not tested yet.
 - Not caused by 2.07: the crash when you open the inventory after tracking an item (reported by controller players since early December).
 
 ## How to patch
@@ -31,21 +34,22 @@ You need **Python 3.8 or newer**. On Windows, install it from [python.org](https
 
 1. **Close the game.**
 2. Download this repo (green **Code** button → **Download ZIP**) and unpack it.
-3. Download `patch_crimson_collection.py` from [GauthierPLM/crimson-collection-patcher](https://github.com/GauthierPLM/crimson-collection-patcher) and put it in the `scripts` folder, next to the other scripts.
-4. Open a terminal in the `scripts` folder and run:
+3. Open a terminal in the `scripts` folder and run:
    ```
    python patch_all.py
    ```
-5. On the first run it asks where `CrimsonDesert.exe` and `CrimsonCollection.asi` are. Pasting the game's `bin64` folder works for both. The answers are saved in `patch_config.json`.
-6. Wait for `Done.` and start the game.
+4. On the first run it asks where `CrimsonDesert.exe` and `CrimsonCollection.asi` are. Pasting the game's `bin64` folder works for both. The answers are saved in `patch_config.json`.
+5. Wait for `Done.` and start the game.
 
 `python patch_all.py --dry-run` runs the checks without writing anything.
+`python patch_all.py --hero-own` uses the alternative hero fix, `--no-hero` skips it.
 
-Advanced: the scripts also work one by one. Run the pins patch first, then the other two in any order:
+Advanced: the scripts also work one by one. Run the pins patch first, then the others in any order:
 ```
 python patch_crimson_collection.py
-python patch_lore.py  "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.asi>"
-python patch_goto.py  "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.asi>"
+python patch_lore.py     "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.asi>"
+python patch_goto.py     "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.asi>"
+python patch_hero_v2.py  "<path to CrimsonCollection.asi>"     (or patch_hero.py, not both)
 ```
 
 ### Safety
@@ -54,7 +58,8 @@ python patch_goto.py  "<path to CrimsonDesert.exe>" "<path to CrimsonCollection.
 - **Backups before patching.** Each script saves a copy first, and an existing backup is never overwritten:
   - `CrimsonCollection.asi.bak` — the original mod (from the pins patch);
   - `CrimsonCollection.asi.prelore.bak` — before the lore fix;
-  - `CrimsonCollection.asi.pregoto.bak` — before the Go there fix.
+  - `CrimsonCollection.asi.pregoto.bak` — before the Go there fix;
+  - `CrimsonCollection.asi.preherov2.bak` / `.prehero.bak` — before a hero fix.
 - **Safe to run again.** Running `patch_all.py` a second time ends with the same file.
 - **Mod managers can undo it.** A mod manager (DMM) may put the original `CrimsonCollection.asi` back when it deploys mods. If the fixes stop working after that, run `patch_all.py` again.
 
@@ -85,8 +90,8 @@ The addresses above are for the 2.07 build these scripts were made on. On anothe
 ## Credits
 
 - **Sisionestla** — Crimson Collection.
-- **Echiryuutei** — found the pins fix.
-- **TheForking** — [crimson-collection-patcher](https://github.com/GauthierPLM/crimson-collection-patcher), the pins script these scripts build on.
+- **Echiryuutei** — found the pins fix and the other-heroes method (`patch_hero_v2.py`).
+- **TheForking** — [crimson-collection-patcher](https://github.com/GauthierPLM/crimson-collection-patcher), the pins script (public domain, included here with its license in `scripts/LICENSE-patch_crimson_collection.txt`).
 - **Seth** — [Master Looter](https://github.com/shin2344234/master-looter), the base of the mod.
 
 Technical notes for the mod's author: [NOTES_FOR_AUTHOR.md](NOTES_FOR_AUTHOR.md).

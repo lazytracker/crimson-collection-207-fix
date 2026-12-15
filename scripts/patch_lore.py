@@ -29,8 +29,7 @@ try:
     import patch_crimson_collection as C  # PE, rx, assemble, H, primary_function, vtable_slots
 except ImportError:
     print("patch_crimson_collection.py was not found next to this script.\n"
-          "Download it from https://github.com/GauthierPLM/crimson-collection-patcher\n"
-          "and put it in this folder.")
+          "It comes with this repo: keep all the scripts in one folder.")
     sys.exit(1)
 
 H = C.H
